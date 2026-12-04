@@ -8,6 +8,10 @@ on:
     types:
       - closed
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   destroy_review_app:
     runs-on: ubuntu-latest
@@ -15,12 +19,20 @@ jobs:
       - name: Cloning repo
         uses: actions/checkout@v7
 
+      - name: Connecting to tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
+          ping: 100.67.107.103
+
       - name: Destroy the review app
         uses: dokku/github-action@master
         with:
           # destroy a review app
           command: review-apps:destroy
-          git_remote_url: 'ssh://dokku@new.dokku.com/nginx-buildpack'
+          git_remote_url: 'ssh://dokku@100.67.107.103/nginx-buildpack'
           # specify a name for the review app
           review_app_name: nginx-buildpack-${{ github.event.pull_request.number }}
           ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
