@@ -25,14 +25,14 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           audience: ${{ secrets.TS_AUDIENCE }}
           tags: tag:ci
-          ping: 100.67.107.103
+          ping: tailscale.dokku.com
 
       - name: Push to dokku
         uses: dokku/github-action@master
         with:
           # create a review app
           command: review-apps:create
-          git_remote_url: "ssh://dokku@100.67.107.103/nginx-buildpack"
+          git_remote_url: "ssh://dokku@tailscale.dokku.com/nginx-buildpack"
           # specify `--force` as a flag for git pushes
           git_push_flags: "--force"
           # specify a name for the review app
