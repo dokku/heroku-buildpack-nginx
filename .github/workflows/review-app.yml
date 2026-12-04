@@ -20,7 +20,7 @@ jobs:
         with:
           # create a review app
           command: review-apps:create
-          git_remote_url: "ssh://dokku@dokku.com/nginx-buildpack"
+          git_remote_url: "ssh://dokku@new.dokku.com/nginx-buildpack"
           # specify `--force` as a flag for git pushes
           git_push_flags: "--force"
           # specify a name for the review app
