@@ -17,6 +17,25 @@ suppress() {
   /bin/rm /tmp/surpress.out
 }
 
+# check that an nginx binary can be executed on this host's cpu
+nginx_runs() {
+  # the subshell keeps bash from reporting a crash in the build output
+  ("$1" -v || exit 1) >/dev/null 2>&1
+}
+
+# download the precompiled nginx binary, failing if it is missing or cannot be executed
+download_nginx() {
+  local url="https://github.com/${BUILDPACK_REPO}/releases/latest/download/nginx-${NGINX_BUILD}-linux-amd64"
+  curl -fsSL "$url" -o /tmp/nginx-linux-amd64 2>/dev/null || return 1
+  chmod +x /tmp/nginx-linux-amd64
+
+  if ! nginx_runs /tmp/nginx-linux-amd64; then
+    echo "-----> Precompiled nginx ${NGINX_BUILD} binary does not run on this host, ignoring"
+    rm -f /tmp/nginx-linux-amd64
+    return 1
+  fi
+}
+
 # parse and derive params
 BUILD_DIR=$1
 CACHE_DIR=$2
@@ -65,29 +84,31 @@ if [[ ! -f "$BUILD_DIR/sigil/sigil" ]]; then
   exit 1
 fi
 
-# Invalidate cache if version doesn't match
+# Invalidate cache if the build doesn't match or the binary doesn't run
 if [[ -f "${CACHE_DIR}/bin/nginx" ]] && [[ ! -f "${CACHE_DIR}/bin/.nginx-version" ]]; then
   echo "-----> Cached nginx binary has no version marker, rebuilding"
   rm -rf "${CACHE_DIR:?}/bin"
-elif [[ -f "${CACHE_DIR}/bin/nginx" ]] && [[ -f "${CACHE_DIR}/bin/.nginx-version" ]] && [[ "$(cat "${CACHE_DIR}/bin/.nginx-version")" != "$NGINX_VERSION" ]]; then
+elif [[ -f "${CACHE_DIR}/bin/nginx" ]] && [[ -f "${CACHE_DIR}/bin/.nginx-version" ]] && [[ "$(cat "${CACHE_DIR}/bin/.nginx-version")" != "$NGINX_BUILD" ]]; then
   CACHED_VERSION="$(cat "${CACHE_DIR}/bin/.nginx-version")"
-  echo "-----> Cached nginx ${CACHED_VERSION} does not match required ${NGINX_VERSION}, rebuilding"
+  echo "-----> Cached nginx ${CACHED_VERSION} does not match required ${NGINX_BUILD}, rebuilding"
+  rm -rf "${CACHE_DIR:?}/bin"
+elif [[ -f "${CACHE_DIR}/bin/nginx" ]] && ! nginx_runs "${CACHE_DIR}/bin/nginx"; then
+  echo "-----> Cached nginx ${NGINX_BUILD} does not run on this host, rebuilding"
   rm -rf "${CACHE_DIR:?}/bin"
 fi
 
 if [[ -f "${CACHE_DIR}/bin/nginx" ]]; then
-  echo "-----> Reusing nginx ${NGINX_VERSION} binary from cache"
+  echo "-----> Reusing nginx ${NGINX_BUILD} binary from cache"
   mkdir -p "$BUILD_DIR/nginx"
   # shellcheck disable=SC2086
   cp -r $CACHE_DIR/bin/* "$BUILD_DIR/nginx/"
 
-elif curl -fsSL "https://github.com/${BUILDPACK_REPO}/releases/latest/download/nginx-${NGINX_VERSION}-linux-amd64" -o /tmp/nginx-linux-amd64 2>/dev/null; then
-  echo "-----> Using precompiled nginx ${NGINX_VERSION} binary"
+elif download_nginx; then
+  echo "-----> Using precompiled nginx ${NGINX_BUILD} binary"
   mkdir -p "$BUILD_DIR/nginx" "${CACHE_DIR}/bin"
-  chmod +x /tmp/nginx-linux-amd64
   cp /tmp/nginx-linux-amd64 "$BUILD_DIR/nginx/nginx"
   cp /tmp/nginx-linux-amd64 "${CACHE_DIR}/bin/nginx"
-  echo "$NGINX_VERSION" >"${CACHE_DIR}/bin/.nginx-version"
+  echo "$NGINX_BUILD" >"${CACHE_DIR}/bin/.nginx-version"
   rm -f /tmp/nginx-linux-amd64
 
 else
@@ -125,7 +146,7 @@ else
   rm -rf "${CACHE_DIR:?}/bin" && mkdir -p "$CACHE_DIR/bin/"
   # shellcheck disable=SC2086
   cp -r $BUILD_DIR/nginx/* "$CACHE_DIR/bin/"
-  echo "$NGINX_VERSION" >"${CACHE_DIR}/bin/.nginx-version"
+  echo "$NGINX_BUILD" >"${CACHE_DIR}/bin/.nginx-version"
 fi
 
 # Create logs directory for nginx's compiled-in default log paths
