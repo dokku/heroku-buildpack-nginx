@@ -4,7 +4,7 @@ This is the official dokku buildpack for static websites, powered by nginx.
 
 ## Usage
 
-All static files that you want to serve should be in the root directory of your repository. No need to use a separate `www` folder. `buildpack-nginx` will automatically download the buildpack, download NGINX, compile it, and install it. The next time you push your project, the buildpack will reuse the precompiled binaries.
+All static files that you want to serve should be in the root directory of your repository. No need to use a separate `www` folder. `buildpack-nginx` will automatically download a precompiled x86-64 NGINX binary and install it. If the precompiled binary is unavailable or cannot run on the build host, NGINX is compiled from source instead. The next time you push your project, the buildpack will reuse the cached binary.
 
 ### Dokku
 
@@ -66,6 +66,12 @@ You may completely override the built-in nginx config by placing an `app-nginx.c
 ### Custom MIME types
 
 Files will be served with a `Content-Type` according to a list of supported MIME types at [`conf/mime.types`](https://github.com/dokku/heroku-buildpack-nginx/blob/master/conf/mime.types). If you need to serve files of a MIME type not included in the list, you can provide your own `mime.types` file in the root.
+
+## Development
+
+Lint the scripts with `make test`. The unit tests use [bats](https://github.com/bats-core/bats-core), must be run on Linux, and can be run with `make unit-tests`.
+
+The NGINX version and build flags are set in [`conf/nginx-configure-flags`](conf/nginx-configure-flags). When the binary must be rebuilt without changing `NGINX_VERSION`, increment `NGINX_BUILD_REVISION` so that existing build caches are replaced. Reset it to `1` when changing `NGINX_VERSION`.
 
 ## Credits and License
 

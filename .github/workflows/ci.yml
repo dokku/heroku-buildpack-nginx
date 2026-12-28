@@ -25,8 +25,18 @@ jobs:
       - name: Run shellcheck
         run: make test
 
+      - name: Install bats
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y bats
+
+      - name: Run unit tests
+        run: make unit-tests
+
   build:
-    runs-on: ubuntu-latest
+    # ubuntu-26.04 links x86-64-v3 libraries into the static binary, which crashes on older cpus
+    # https://github.com/actions/runner-images/issues/15409
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -56,13 +66,20 @@ jobs:
           source "$GITHUB_WORKSPACE/conf/nginx-configure-flags"
           /tmp/nginx-${NGINX_VERSION}/objs/nginx -V
 
+      - name: Verify nginx binary runs on a baseline x86-64 cpu
+        run: |
+          source "$GITHUB_WORKSPACE/conf/nginx-configure-flags"
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y qemu-user
+          qemu-x86_64 -cpu qemu64 /tmp/nginx-${NGINX_VERSION}/objs/nginx -V
+
       - name: Upload release assets
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           source "$GITHUB_WORKSPACE/conf/nginx-configure-flags"
-          cp /tmp/nginx-${NGINX_VERSION}/objs/nginx "/tmp/nginx-${NGINX_VERSION}-linux-amd64"
-          chmod +x "/tmp/nginx-${NGINX_VERSION}-linux-amd64"
+          cp /tmp/nginx-${NGINX_VERSION}/objs/nginx "/tmp/nginx-${NGINX_BUILD}-linux-amd64"
+          chmod +x "/tmp/nginx-${NGINX_BUILD}-linux-amd64"
           gh release upload "${{ github.event.release.tag_name }}" \
-            "/tmp/nginx-${NGINX_VERSION}-linux-amd64"
+            "/tmp/nginx-${NGINX_BUILD}-linux-amd64"

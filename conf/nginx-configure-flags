@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Shared nginx build configuration
-# Sourced by bin/compile and .github/workflows/release.yml
+# Sourced by bin/compile and .github/workflows/ci.yml
 # shellcheck disable=SC2034
 
 # https://nginx.org/en/download.html
 NGINX_VERSION="1.30.8"
+# Bump when the binary must be rebuilt for the same nginx version, reset to 1 when NGINX_VERSION changes
+NGINX_BUILD_REVISION="2"
+# Identifies the binary in release asset names and in the build cache
+NGINX_BUILD="${NGINX_VERSION}-${NGINX_BUILD_REVISION}"
 # https://github.com/PCRE2Project/pcre2/releases
 PCRE_VERSION="10.49"
 # https://github.com/gliderlabs/sigil/releases

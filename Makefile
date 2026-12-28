@@ -18,3 +18,7 @@ setup:
 	$(MAKE) ci-dependencies
 
 test: setup lint
+
+unit-tests:
+	@echo running unit tests...
+	@$(QUIET) bats tests
